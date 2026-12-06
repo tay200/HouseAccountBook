@@ -20,6 +20,8 @@ export type PaymentMethod = {
   id: string
   name: string
   kind: PaymentKind
+  /** 쓸 때마다 이용금액에서 깎이는 할인율(%). 예: 나주사랑카드 10. 0 이면 할인 없음 */
+  discount_rate: number
 }
 
 export type Member = {

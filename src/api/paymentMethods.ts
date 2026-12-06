@@ -10,7 +10,7 @@ export function usePaymentMethods() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('payment_methods')
-        .select('id, name, kind')
+        .select('id, name, kind, discount_rate')
         .order('created_at')
       if (error) throw error
       return data as PaymentMethod[]

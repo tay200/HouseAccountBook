@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateAmount, hasOperator } from './calc'
+import { evaluateAmount, hasOperator, rateDiscount } from './calc'
 
 describe('evaluateAmount', () => {
   it('더하기·빼기·곱하기·나누기 (곱하기·나누기 먼저)', () => {
@@ -40,5 +40,18 @@ describe('hasOperator', () => {
     expect(hasOperator('12,000')).toBe(false)
     expect(hasOperator('12000+')).toBe(true)
     expect(hasOperator('45000÷2')).toBe(true)
+  })
+})
+
+describe('rateDiscount', () => {
+  it('결제금액 × 할인율을 원 단위로 반올림', () => {
+    expect(rateDiscount(17800, 10)).toBe(1780)
+    expect(rateDiscount(2505, 10)).toBe(251)
+    expect(rateDiscount(10000, 7.5)).toBe(750)
+  })
+  it('금액이 없거나 할인율이 0이면 0', () => {
+    expect(rateDiscount(null, 10)).toBe(0)
+    expect(rateDiscount(0, 10)).toBe(0)
+    expect(rateDiscount(10000, 0)).toBe(0)
   })
 })

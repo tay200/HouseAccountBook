@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { favoritesApi } from '../api/tables'
 import { useMemoSuggestions, useSaveTransaction, useTagSuggestions, type MemoSuggestion } from '../api/transactions'
 import { useLookups } from '../hooks/useLookups'
+import { rateDiscount } from '../lib/calc'
 import { formatTags, formatWon, parseTags, toDateString, todayString } from '../lib/format'
 import { KIND_LABEL, KINDS_BY_TYPE, type FavoriteTransaction, type Transaction, type TxKind, type TxType } from '../lib/types'
 import AmountInput from './AmountInput'
@@ -58,6 +59,12 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
   // 결제금액 = 실지출 + 할인
   const [payAmount, setPayAmount] = useState<number | null>(editing ? editing.amount + editing.discount : null)
   const [discount, setDiscount] = useState<number | null>(editing?.discount || null)
+  // 할인 칸을 직접 고쳤는지. 안 고쳤으면 결제수단 할인율(나주사랑카드 10% 등)로 자동 계산한다.
+  // 수정할 때는 저장된 할인이 할인율로 계산한 값과 같을 때만 자동으로 따라가게 한다 (직접 넣은 할인을 덮어쓰지 않도록)
+  const rateOf = (id: string | null | undefined) => paymentMethods.find((p) => p.id === id)?.discount_rate ?? 0
+  const [discountTouched, setDiscountTouched] = useState(
+    () => !!editing && editing.discount !== rateDiscount(editing.amount + editing.discount, rateOf(editing.payment_method_id)),
+  )
   const [memo, setMemo] = useState(editing?.memo ?? '')
   // 태그는 '#제주여행 #가족' 처럼 글자로 입력받고 저장할 때 나눈다
   const [tagsText, setTagsText] = useState(editing ? formatTags(editing.tags) : '')
@@ -103,7 +110,10 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
 
   const majorOptions = majorCategories.filter((c) => c.type === type)
   const subOptions = categories.filter((c) => c.parent_id && c.parent_id === majorId)
-  const netAmount = (payAmount ?? 0) - (discount ?? 0)
+  const discountRate = type === 'expense' ? rateOf(paymentMethodId) : 0
+  const autoDiscount = !discountTouched && discountRate > 0
+  const effectiveDiscount = autoDiscount ? rateDiscount(payAmount, discountRate) : discount
+  const netAmount = (payAmount ?? 0) - (effectiveDiscount ?? 0)
   const tags = parseTags(tagsText)
   // 아직 붙이지 않은 태그 중 많이 쓴 것 몇 개를 추천 칩으로
   const tagChips = tagSuggestions.filter((t) => !tags.includes(t)).slice(0, 8)
@@ -113,7 +123,25 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
     setKind(KINDS_BY_TYPE[next][0])
     setMajorId('') // 수입/지출 카테고리는 서로 다르므로 선택을 초기화
     setSubId('')
+    resetDiscount()
+  }
+
+  /** 할인을 비우고 결제수단 할인율 자동 계산으로 되돌린다 */
+  function resetDiscount() {
     setDiscount(null)
+    setDiscountTouched(false)
+  }
+
+  function changeDiscount(next: number | null) {
+    setDiscount(next)
+    setDiscountTouched(true)
+  }
+
+  /** 결제수단을 바꾸면 할인은 새 결제수단의 할인율로 다시 계산한다 (직접 넣은 할인은 할인율이 없는 결제수단이면 그대로) */
+  function changePaymentMethod(id: string) {
+    setPaymentMethodId(id)
+    if (autoDiscount) setDiscount(null)
+    setDiscountTouched(false)
   }
 
   /** 내용을 바꿀 때, 예전에 같은 내용으로 입력한 거래가 있으면 그 분류·결제수단을 채운다 (새 거래만) */
@@ -129,7 +157,7 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
     const c = s.category_id ? categoryById.get(s.category_id) : undefined
     setMajorId(c ? (c.parent_id ?? c.id) : '')
     setSubId(c?.parent_id ? c.id : '')
-    setPaymentMethodId(s.payment_method_id ?? '')
+    changePaymentMethod(s.payment_method_id ?? '')
   }
 
   /** 즐겨찾기를 누르면 폼을 채우고 금액 칸으로 (저장은 [추가]를 눌러야 한다) */
@@ -144,7 +172,7 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
     setMemo(f.memo ?? '')
     setTagsText(formatTags(f.tags))
     setPayAmount(f.amount)
-    setDiscount(null)
+    resetDiscount()
     amountRef.current?.focus()
   }
 
@@ -176,7 +204,7 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
         kind,
         date,
         amount: netAmount,
-        discount: discount ?? 0,
+        discount: effectiveDiscount ?? 0,
         category_id: subId || majorId || null,
         payment_method_id: paymentMethodId || null,
         member_id: memberId || null,
@@ -192,7 +220,7 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
             // 연달아 입력하기 편하도록 날짜·구분·사람·카테고리·결제수단·태그는 남기고 금액·내용만 비운 뒤 내용 칸으로
             // (내용을 고르면 자동완성이 분류·결제수단을 채워 준다)
             setPayAmount(null)
-            setDiscount(null)
+            resetDiscount()
             setMemo('')
             setJustSaved(true)
             memoRef.current?.focus()
@@ -318,7 +346,7 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
           </select>
         </Field>
         <Field label="결제수단">
-          <select className="input w-full" value={paymentMethodId} onChange={(e) => setPaymentMethodId(e.target.value)}>
+          <select className="input w-full" value={paymentMethodId} onChange={(e) => changePaymentMethod(e.target.value)}>
             <option value="">선택 안 함</option>
             {paymentMethods.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
@@ -329,8 +357,25 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
           <AmountInput ref={amountRef} className="w-full" value={payAmount} onChange={setPayAmount} />
         </Field>
         {type === 'expense' && (
-          <Field label="할인">
-            <AmountInput className="w-full" value={discount} onChange={setDiscount} />
+          <Field
+            label="할인"
+            extra={
+              discountRate > 0 &&
+              (autoDiscount ? (
+                <span className="text-xs text-emerald-600">{discountRate}% 자동</span>
+              ) : (
+                <button
+                  type="button"
+                  className="rounded px-1.5 text-xs text-slate-500 hover:bg-slate-100"
+                  title="결제수단 할인율로 다시 계산해요"
+                  onClick={resetDiscount}
+                >
+                  ↺ {discountRate}%
+                </button>
+              ))
+            }
+          >
+            <AmountInput className="w-full" value={autoDiscount ? effectiveDiscount || null : discount} onChange={changeDiscount} />
           </Field>
         )}
       </div>
@@ -359,11 +404,11 @@ export default function TransactionForm({ month, editing, onDone, onSaved, focus
 
       <div className="flex items-center justify-end gap-3">
         {justSaved && <span className="text-sm font-medium text-emerald-600">✓ 저장됨</span>}
-        {type === 'expense' && (discount ?? 0) > 0 && (
+        {type === 'expense' && (effectiveDiscount ?? 0) > 0 && (
           <span className="text-sm text-slate-500">실지출 {formatWon(Math.max(netAmount, 0))}</span>
         )}
         {payAmount !== null && netAmount <= 0 && (
-          <span className="text-xs text-red-600">{(discount ?? 0) > 0 ? '할인이 결제금액보다 크거나 같아요' : '금액을 넣어 주세요'}</span>
+          <span className="text-xs text-red-600">{(effectiveDiscount ?? 0) > 0 ? '할인이 결제금액보다 크거나 같아요' : '금액을 넣어 주세요'}</span>
         )}
         {!editing && (
           <button

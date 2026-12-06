@@ -39,3 +39,9 @@ export function evaluateAmount(text: string): number | null {
   const result = Math.round(terms.reduce((sum, v) => sum + v, 0))
   return Number.isSafeInteger(result) && result >= 0 ? result : null
 }
+
+/** 결제수단 할인율(%)로 깎일 금액. 원 단위 반올림 (DB 의 기존 거래 일괄 적용과 같은 방식) */
+export function rateDiscount(payAmount: number | null, rate: number): number {
+  if (!payAmount || payAmount <= 0 || rate <= 0) return 0
+  return Math.round((payAmount * rate) / 100)
+}
