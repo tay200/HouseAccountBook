@@ -522,9 +522,11 @@ export type Database = {
           created_at: string
           date: string
           direction: string
+          from_place: string | null
           id: string
           member_id: string | null
           memo: string | null
+          to_place: string | null
           user_id: string
         }
         Insert: {
@@ -533,9 +535,11 @@ export type Database = {
           created_at?: string
           date: string
           direction: string
+          from_place?: string | null
           id?: string
           member_id?: string | null
           memo?: string | null
+          to_place?: string | null
           user_id?: string
         }
         Update: {
@@ -544,9 +548,11 @@ export type Database = {
           created_at?: string
           date?: string
           direction?: string
+          from_place?: string | null
           id?: string
           member_id?: string | null
           memo?: string | null
+          to_place?: string | null
           user_id?: string
         }
         Relationships: [
@@ -565,10 +571,12 @@ export type Database = {
           book: string
           created_at: string
           direction: string
+          from_place: string | null
           id: string
           member_id: string | null
           memo: string | null
           name: string
+          to_place: string | null
           user_id: string
         }
         Insert: {
@@ -576,10 +584,12 @@ export type Database = {
           book: string
           created_at?: string
           direction: string
+          from_place?: string | null
           id?: string
           member_id?: string | null
           memo?: string | null
           name: string
+          to_place?: string | null
           user_id?: string
         }
         Update: {
@@ -587,10 +597,12 @@ export type Database = {
           book?: string
           created_at?: string
           direction?: string
+          from_place?: string | null
           id?: string
           member_id?: string | null
           memo?: string | null
           name?: string
+          to_place?: string | null
           user_id?: string
         }
         Relationships: [

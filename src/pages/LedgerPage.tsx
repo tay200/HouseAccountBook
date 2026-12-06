@@ -65,7 +65,13 @@ export default function LedgerPage() {
 
   /** 즐겨찾기를 누르면 날짜는 오늘, 나머지는 즐겨찾기 값으로 폼을 연다 (저장은 [저장]을 눌러야 한다) */
   function applyFavorite(f: LedgerFavorite) {
-    openAdd({ direction: f.direction, member_id: f.member_id, memo: f.memo, amount: f.amount })
+    openAdd({ direction: f.direction, member_id: f.member_id, memo: f.memo, amount: f.amount, from_place: f.from_place, to_place: f.to_place })
+  }
+
+  /** 비워 둔 쪽은 이 통장이다: 입금이면 목적지, 출금이면 출발지에 통장 이름을 채운다 */
+  function fillBookSide(values: Record<string, unknown>) {
+    const side = values.direction === 'out' ? 'from_place' : 'to_place'
+    return values[side] ? values : { ...values, [side]: book }
   }
 
   const columns: Column<LedgerEntry>[] = [
@@ -83,6 +89,8 @@ export default function LedgerPage() {
       input: { type: 'select', options: members.map((m) => ({ value: m.id, label: m.name })), emptyLabel: '공동' },
       render: (e) => memberName(e.member_id),
     },
+    { key: 'from_place', label: '출발지', formLabel: '출발지 (출금이면 비워도 이 통장)', input: { type: 'text', placeholder: '예: 회사' } },
+    { key: 'to_place', label: '목적지', formLabel: '목적지 (입금이면 비워도 이 통장)', input: { type: 'text', placeholder: '예: 생활비통장' } },
     { key: 'memo', label: '내역', input: { type: 'text' } },
     { key: 'amount', label: '금액', input: { type: 'money' }, required: true, align: 'right' },
     { key: 'balance', label: '잔액', align: 'right', render: (e) => formatWon(balanceById.get(e.id) ?? 0), sortValue: (e) => balanceById.get(e.id) ?? 0 },
@@ -166,7 +174,7 @@ export default function LedgerPage() {
           rows={newestFirst}
           columns={columns}
           defaults={defaults}
-          onSave={(values) => save.mutateAsync({ ...values, book })}
+          onSave={(values) => save.mutateAsync(fillBookSide({ ...values, book }))}
           onDelete={(id) => remove.mutate(id)}
           adding={adding}
           onAddingChange={setAdding}
@@ -194,10 +202,21 @@ function FavoriteForm({ book, onDone }: { book: string; onDone: () => void }) {
   const [memberId, setMemberId] = useState('')
   const [memo, setMemo] = useState('')
   const [amount, setAmount] = useState<number | null>(null)
+  const [fromPlace, setFromPlace] = useState('')
+  const [toPlace, setToPlace] = useState('')
 
   function handleSave() {
     save.mutate(
-      { book, name: name.trim(), direction, member_id: memberId || null, memo: memo.trim() || null, amount: amount || null },
+      {
+        book,
+        name: name.trim(),
+        direction,
+        member_id: memberId || null,
+        memo: memo.trim() || null,
+        amount: amount || null,
+        from_place: fromPlace.trim() || null,
+        to_place: toPlace.trim() || null,
+      },
       { onSuccess: onDone },
     )
   }
@@ -206,7 +225,7 @@ function FavoriteForm({ book, onDone }: { book: string; onDone: () => void }) {
     <FormBox
       title={`즐겨찾기 추가 (${book})`}
       hint="금액을 비워 두면 금액만 매번 입력해요"
-      gridClass="grid-cols-2 md:grid-cols-5"
+      gridClass="grid-cols-2 md:grid-cols-4"
       problem={name.trim() ? null : '이름을 입력하세요'}
       saving={save.isPending}
       onSave={handleSave}
@@ -228,6 +247,12 @@ function FavoriteForm({ book, onDone }: { book: string; onDone: () => void }) {
             <option key={m.id} value={m.id}>{m.name}</option>
           ))}
         </select>
+      </Field>
+      <Field label="출발지">
+        <input className={inputCls} value={fromPlace} placeholder="출금이면 비워도 이 통장" onChange={(e) => setFromPlace(e.target.value)} />
+      </Field>
+      <Field label="목적지">
+        <input className={inputCls} value={toPlace} placeholder="입금이면 비워도 이 통장" onChange={(e) => setToPlace(e.target.value)} />
       </Field>
       <Field label="내역">
         <input className={inputCls} value={memo} onChange={(e) => setMemo(e.target.value)} />

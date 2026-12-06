@@ -373,6 +373,9 @@ export type LedgerEntry = {
   amount: number
   member_id: string | null
   memo: string | null
+  /** 돈이 나온 곳 / 들어간 곳. 비워 두고 저장하면 입금은 목적지, 출금은 출발지에 이 통장 이름이 들어간다 */
+  from_place: string | null
+  to_place: string | null
 }
 
 /** 통장 기록 즐겨찾기. 누르면 입력 폼을 채운다 (amount 가 없으면 금액만 입력). 통장마다 따로 */
@@ -384,6 +387,8 @@ export type LedgerFavorite = {
   amount: number | null
   member_id: string | null
   memo: string | null
+  from_place: string | null
+  to_place: string | null
 }
 
 // 새로 만들 때는 id 가 없다 (DB 가 만들어 줌)
